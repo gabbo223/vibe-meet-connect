@@ -9,6 +9,7 @@ import { findOrWaitMatch, leaveQueue, type MatchResult } from "@/lib/matching";
 import { createPeer, type PeerConn } from "@/lib/webrtc";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { ReportDialog, REPORT_REASONS, type ReportPayload } from "@/components/ReportDialog";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -40,6 +41,7 @@ function ChatPage() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [draft, setDraft] = useState("");
   const [chatOpen, setChatOpen] = useState(true);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -178,14 +180,24 @@ function ChatPage() {
     navigate({ to: "/" });
   };
 
-  const report = async () => {
+  const openReport = () => {
     if (!match) return;
-    await supabase.from("reports").insert({
+    setReportOpen(true);
+  };
+
+  const submitReport = async (payload: ReportPayload) => {
+    if (!match) return;
+    const reasonLabel = REPORT_REASONS.find((r) => r.value === payload.reason)?.label ?? payload.reason;
+    const reasonText = payload.description
+      ? `[${payload.reason}] ${reasonLabel} — ${payload.description}`
+      : `[${payload.reason}] ${reasonLabel}`;
+    const { error } = await supabase.from("reports").insert({
       reporter_session: sessionId.current,
       reported_session: match.partnerSession,
-      reason: "user_report",
+      reason: reasonText,
     });
-    pushMsg({ kind: "system", text: "🚩 Segnalazione inviata." });
+    if (error) throw error;
+    pushMsg({ kind: "system", text: `🚩 Segnalazione inviata (${reasonLabel}).` });
     toast.success("Segnalazione inviata. Passiamo al prossimo.");
     next();
   };
