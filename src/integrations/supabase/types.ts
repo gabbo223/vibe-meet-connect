@@ -14,13 +14,75 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      reports: {
+        Row: {
+          created_at: string
+          id: string
+          reason: string | null
+          reported_session: string
+          reporter_session: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          reason?: string | null
+          reported_session: string
+          reporter_session: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reason?: string | null
+          reported_session?: string
+          reporter_session?: string
+        }
+        Relationships: []
+      }
+      waiting_users: {
+        Row: {
+          country: string | null
+          created_at: string
+          gender: string
+          id: string
+          interests: string[] | null
+          is_initiator: boolean | null
+          looking_for: string
+          matched_with: string | null
+          room_id: string | null
+          session_id: string
+        }
+        Insert: {
+          country?: string | null
+          created_at?: string
+          gender?: string
+          id?: string
+          interests?: string[] | null
+          is_initiator?: boolean | null
+          looking_for?: string
+          matched_with?: string | null
+          room_id?: string | null
+          session_id: string
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          gender?: string
+          id?: string
+          interests?: string[] | null
+          is_initiator?: boolean | null
+          looking_for?: string
+          matched_with?: string | null
+          room_id?: string | null
+          session_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      cleanup_stale_waiting: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
