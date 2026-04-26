@@ -9,6 +9,7 @@ const ICE_SERVERS: RTCIceServer[] = [
 export type PeerConn = {
   pc: RTCPeerConnection;
   channel: RealtimeChannel;
+  sendMessage: (text: string) => boolean;
   close: () => void;
 };
 
@@ -20,6 +21,8 @@ export async function createPeer(opts: {
   localStream: MediaStream;
   onRemoteStream: (s: MediaStream) => void;
   onConnectionChange?: (state: RTCPeerConnectionState) => void;
+  onChatMessage?: (text: string) => void;
+  onChatReady?: () => void;
 }): Promise<PeerConn> {
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
 
@@ -34,7 +37,28 @@ export async function createPeer(opts: {
 
   pc.onconnectionstatechange = () => opts.onConnectionChange?.(pc.connectionState);
 
-  // Use a shared room-named channel for signaling
+  // ===== Data channel for text chat =====
+  let dataChannel: RTCDataChannel | null = null;
+
+  const wireDataChannel = (dc: RTCDataChannel) => {
+    dataChannel = dc;
+    dc.onopen = () => opts.onChatReady?.();
+    dc.onmessage = (ev) => {
+      try {
+        const msg = typeof ev.data === "string" ? ev.data : "";
+        if (msg) opts.onChatMessage?.(msg);
+      } catch {}
+    };
+  };
+
+  if (opts.isInitiator) {
+    // Initiator creates the channel
+    wireDataChannel(pc.createDataChannel("chat", { ordered: true }));
+  } else {
+    pc.ondatachannel = (ev) => wireDataChannel(ev.channel);
+  }
+
+  // ===== Signaling via Supabase Realtime =====
   const channelName = `room:${opts.roomId}`;
   const channel = supabase.channel(channelName, { config: { broadcast: { self: false } } });
 
@@ -78,7 +102,6 @@ export async function createPeer(opts: {
   });
 
   if (opts.isInitiator) {
-    // Small delay so peer subscribes too
     setTimeout(async () => {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -86,11 +109,20 @@ export async function createPeer(opts: {
     }, 500);
   }
 
+  const sendMessage = (text: string): boolean => {
+    if (dataChannel?.readyState === "open") {
+      dataChannel.send(text);
+      return true;
+    }
+    return false;
+  };
+
   const close = () => {
     try { channel.send({ type: "broadcast", event: "bye", payload: { from: opts.selfId } }); } catch {}
+    try { dataChannel?.close(); } catch {}
     try { pc.close(); } catch {}
     supabase.removeChannel(channel);
   };
 
-  return { pc, channel, close };
+  return { pc, channel, sendMessage, close };
 }
