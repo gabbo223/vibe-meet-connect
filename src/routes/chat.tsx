@@ -340,7 +340,7 @@ function ChatPage() {
           <Button
             size="lg"
             variant="secondary"
-            onClick={report}
+            onClick={openReport}
             disabled={!match || status !== "connected"}
             className="rounded-full size-12 p-0 hover:bg-destructive/20"
             title="Segnala"
