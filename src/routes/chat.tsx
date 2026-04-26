@@ -349,6 +349,8 @@ function ChatPage() {
           </Button>
         </div>
       </footer>
+
+      <ReportDialog open={reportOpen} onOpenChange={setReportOpen} onSubmit={submitReport} />
     </div>
   );
 }
